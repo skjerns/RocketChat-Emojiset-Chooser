@@ -30,7 +30,7 @@ def load_emoji_test(cache):
 
 def coverage(png_dir, cache):
     singles, seqs = build_font.collect(png_dir)
-    cmap = set(singles) | set(build_font.ZERO_WIDTH)
+    cmap = set(singles) | set(build_font.ZERO_WIDTH) | build_font.missing_components(singles, seqs)
     tests = load_emoji_test(cache)
 
     def has(cps):

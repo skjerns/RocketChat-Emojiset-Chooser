@@ -118,7 +118,7 @@ def collect(png_dir, emoji_test=EMOJI_TEST):
 # 12 / 14 / 22 / 44 CSS px, times the display scaling (100/125/150/200 %).
 # Windows scales bitmap emojis with nearest-neighbour, so every size it has to
 # pick from should be close to a size that is actually displayed.
-STRIKES = [12, 14, 15, 18, 21, 22, 24, 28, 33, 44, 55, 66, 88]
+STRIKES = [12, 15, 18, 22, 28, 33, 44, 55, 66]
 
 
 QUANTIZE = True  # 256-colour palette PNGs: ~3x smaller, visually identical
@@ -143,11 +143,18 @@ def scale_all(path):
     return out
 
 
+def missing_components(singles, seqs):
+    have = set(singles) | set(ZERO_WIDTH)
+    return {c for cps in seqs for c in cps if c not in have and not skip_cp(c)}
+
+
 def empty_glyph():
     return TTGlyphPen(None).glyph()
 
 
-def build(png_dir, out_path, fmt="cbdt", pack="EmojiOne 4.5", credit="Emoji artwork provided by EmojiOne (https://www.joypixels.com)."):
+def build(png_dir, out_path, fmt="cbdt", pack="EmojiOne 4.5",
+          credit="Emoji artwork provided by EmojiOne (https://www.joypixels.com).",
+          manifest=None, member_prefix=""):
     singles, seqs = collect(png_dir)
 
     glyph_order = [".notdef"]
@@ -160,6 +167,16 @@ def build(png_dir, out_path, fmt="cbdt", pack="EmojiOne 4.5", credit="Emoji artw
         glyph_order.append(n)
         cmap[cp] = n
         advances[n] = (0, 0)
+
+    # Building blocks of sequences that the pack has no picture for on their
+    # own (e.g. Apple's set lacks a standalone U+2640 FEMALE SIGN, needed by
+    # all "woman ..." sequences): blank glyphs, so the ligatures still work.
+    # They stay before the image glyphs, keeping those contiguous.
+    for cp in sorted(missing_components(singles, seqs)):
+        n = gname((cp,))
+        glyph_order.append(n)
+        cmap[cp] = n
+        advances[n] = (ADVANCE, 0)
 
     for cp, path in sorted(singles.items()):
         n = gname((cp,))
@@ -215,14 +232,26 @@ def build(png_dir, out_path, fmt="cbdt", pack="EmojiOne 4.5", credit="Emoji artw
     fea.append("} ccmp;")
     addOpenTypeFeaturesFromString(fb.font, "\n".join(fea))
 
-    if fmt == "sbix":
+    if manifest:
+        # Template mode: no artwork in the font. The installer's converter
+        # (converter/EmojiFontBuilder.cs) adds the bitmaps on the user's PC,
+        # taking image files from the official package as listed here.
+        gid = {n: i for i, n in enumerate(glyph_order)}
+        with open(manifest, "w", encoding="utf8", newline="\n") as f:
+            f.write("# %s: glyph id <TAB> file inside the downloaded package\n" % pack)
+            f.write("strikes\t%s\n" % " ".join(map(str, STRIKES)))
+            f.write("metrics\t%d %d %d %d %d\n" % (UPEM, ASCENT, DESCENT, PPEM, BITMAP_DESCENT_PX))
+            for n in sorted(images, key=gid.get):
+                f.write("%d\t%s%s\n" % (gid[n], member_prefix, os.path.basename(images[n])))
+    elif fmt == "sbix":
         add_sbix(fb.font, images)
     else:
         add_cbdt(fb.font, images, glyph_order)
 
     fb.font.save(out_path)
-    print("wrote %s: %d glyphs, %d single emojis, %d sequences, format %s"
-          % (out_path, len(glyph_order), len(singles), len(ligs), fmt))
+    print("wrote %s: %d glyphs, %d single emojis, %d sequences%s"
+          % (out_path, len(glyph_order), len(singles), len(ligs),
+             " (template)" if manifest else ""))
 
 
 def add_sbix(font, images):

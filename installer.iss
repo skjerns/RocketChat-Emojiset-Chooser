@@ -1,12 +1,18 @@
-; Inno Setup script: installs an emoji font of your choice for the current user,
-; so Rocket.Chat (>= 8.7) shows that emoji style instead of Windows' emojis.
-; No administrator rights needed, no system files are touched.
+; Inno Setup script: lets the user pick an emoji style for Rocket.Chat and
+; installs it as a font for the current user.
+;
+; The installer contains NO emoji artwork. It downloads the chosen style's
+; official image package (pinned version, SHA-256 checked) and the bundled
+; EmojiFontBuilder.exe (source: converter/EmojiFontBuilder.cs) turns it into
+; a font on this PC. No administrator rights needed, no system files touched.
+;
+; Silent install, e.g. for IT:  Setup.exe /VERYSILENT /PACK=apple
 ; Uninstall via Settings > Apps ("Rocket.Chat Emojiset Chooser").
 
 #define AppName "Rocket.Chat Emojiset Chooser"
-#define AppVersion "1.2.2"
+#define AppVersion "2.0.0"
 #define FontName "Apple Color Emoji"
-#include "build\fonts\packinfo.iss"
+#include "build\packs\packinfo.iss"
 
 [Setup]
 AppId={{6C1C3E0B-6E43-4E5B-9C0A-0E2B8E5C7A41}
@@ -32,53 +38,102 @@ OutputBaseFilename=RocketChat-Emojiset-Chooser-Setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+WizardSizePercent=110,130
 UninstallDisplayName={#AppName}
 MinVersion=10.0.17763
-WizardSizePercent=110,120
 
 [InstallDelete]
-; switching styles: remove the previously installed pack
-Type: files; Name: "{autofonts}\RocketChatOldEmojis-emojione.ttf"; Check: not IsPack('emojione')
-Type: files; Name: "{autofonts}\RocketChatOldEmojis-twemoji.ttf";  Check: not IsPack('twemoji')
-Type: files; Name: "{autofonts}\RocketChatOldEmojis-noto.ttf";     Check: not IsPack('noto')
-Type: files; Name: "{autofonts}\RocketChatOldEmojis-openmoji.ttf"; Check: not IsPack('openmoji')
+; fonts from earlier installs (switching styles / older versions)
+Type: files; Name: "{autofonts}\RocketChatEmojiset-*.ttf"
+Type: files; Name: "{autofonts}\RocketChatOldEmojis-*.ttf"
 
 [Files]
-Source: "build\fonts\emojione.ttf"; DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-emojione.ttf"; FontInstall: "{#FontName}"; Check: IsPack('emojione'); Flags: ignoreversion
-Source: "build\fonts\twemoji.ttf";  DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-twemoji.ttf";  FontInstall: "{#FontName}"; Check: IsPack('twemoji');  Flags: ignoreversion
-Source: "build\fonts\noto.ttf";     DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-noto.ttf";     FontInstall: "{#FontName}"; Check: IsPack('noto');     Flags: ignoreversion
-Source: "build\fonts\openmoji.ttf"; DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-openmoji.ttf"; FontInstall: "{#FontName}"; Check: IsPack('openmoji'); Flags: ignoreversion
+; used during setup only
+Source: "build\EmojiFontBuilder.exe"; Flags: dontcopy
+Source: "build\packs\*.ttf"; Flags: dontcopy
+Source: "build\packs\*.txt"; Flags: dontcopy
+Source: "build\packs\*.bmp"; Flags: dontcopy
+; the font built on this PC by EmojiFontBuilder.exe
+Source: "{tmp}\RocketChatEmojiset.ttf"; DestDir: "{autofonts}"; DestName: "{code:FontFileName}"; FontInstall: "{#FontName}"; Flags: external ignoreversion
 Source: "README_install.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "build\fonts\*.bmp"; Flags: dontcopy
 
 [Run]
 Filename: "{localappdata}\Programs\Rocket.Chat\Rocket.Chat.exe"; Description: "Start Rocket.Chat now"; Flags: postinstall nowait skipifsilent; Check: RocketChatInstalled
 
 [Code]
 const
-  PackCount = 4;
+  PackCount = 5;
 var
   PackPage: TWizardPage;
-  PackRadio: array[0..3] of TNewRadioButton;
-  PackKeys: array[0..3] of String;
+  PackRadio: array[0..4] of TNewRadioButton;
+  PackKeys: array[0..4] of String;
+  PackInfo: array[0..4] of TNewStaticText;
   Preview: TBitmapImage;
   PreviewLabel: TNewStaticText;
-  PackInfo: array[0..3] of TNewStaticText;
+  DownloadPage: TDownloadWizardPage;
+  FontStamp: String;
 
 function SelectedPack(): String;
 var
   i: Integer;
 begin
+  if (PackPage = nil) or WizardSilent() then
+  begin
+    Result := Lowercase(ExpandConstant('{param:PACK|emojione}'));
+    exit;
+  end;
   Result := 'emojione';
-  if PackPage = nil then exit;
   for i := 0 to PackCount - 1 do
     if PackRadio[i].Checked then
       Result := PackKeys[i];
 end;
 
-function IsPack(Key: String): Boolean;
+{ unique file name per install, so a font that is still in use by a running
+  program never has to be overwritten }
+function FontFileName(Param: String): String;
 begin
-  Result := SelectedPack() = Key;
+  if FontStamp = '' then
+    FontStamp := GetDateTimeString('yyyymmddhhnnss', #0, #0);
+  Result := 'RocketChatEmojiset-' + SelectedPack() + '-' + FontStamp + '.ttf';
+end;
+
+function PackUrl(Key: String): String;
+begin
+  case Key of
+    'apple':    Result := '{#Url_apple}';
+    'emojione': Result := '{#Url_emojione}';
+    'twemoji':  Result := '{#Url_twemoji}';
+    'noto':     Result := '{#Url_noto}';
+    'openmoji': Result := '{#Url_openmoji}';
+  else
+    Result := '';
+  end;
+end;
+
+function PackSha(Key: String): String;
+begin
+  case Key of
+    'apple':    Result := '{#Sha_apple}';
+    'emojione': Result := '{#Sha_emojione}';
+    'twemoji':  Result := '{#Sha_twemoji}';
+    'noto':     Result := '{#Sha_noto}';
+    'openmoji': Result := '{#Sha_openmoji}';
+  else
+    Result := '';
+  end;
+end;
+
+function PackExt(Key: String): String;
+begin
+  case Key of
+    'apple':    Result := '{#Ext_apple}';
+    'emojione': Result := '{#Ext_emojione}';
+    'twemoji':  Result := '{#Ext_twemoji}';
+    'noto':     Result := '{#Ext_noto}';
+    'openmoji': Result := '{#Ext_openmoji}';
+  else
+    Result := '';
+  end;
 end;
 
 procedure ShowPreview(Sender: TObject);
@@ -86,19 +141,82 @@ begin
   Preview.Bitmap.LoadFromFile(ExpandConstant('{tmp}\') + SelectedPack() + '.bmp');
 end;
 
+function OnDownloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
+begin
+  Result := True;
+end;
+
+{ Download the chosen pack and build the font in the temp folder. }
+function PrepareFont(): Boolean;
+var
+  Key, Archive, Tmp: String;
+  ResultCode: Integer;
+begin
+  Result := False;
+  Key := SelectedPack();
+  if PackUrl(Key) = '' then
+  begin
+    SuppressibleMsgBox('Unknown emoji style: ' + Key, mbCriticalError, MB_OK, IDOK);
+    exit;
+  end;
+  Tmp := ExpandConstant('{tmp}\');
+  Archive := 'pack-' + Key + PackExt(Key);
+
+  DownloadPage.Clear;
+  DownloadPage.Add(PackUrl(Key), Archive, PackSha(Key));
+  DownloadPage.Show;
+  try
+    try
+      DownloadPage.Download;
+    except
+      if not DownloadPage.AbortedByUser then
+        SuppressibleMsgBox('Downloading the emoji images failed:' + #13#10 + GetExceptionMessage,
+                           mbCriticalError, MB_OK, IDOK);
+      exit;
+    end;
+
+    DownloadPage.SetText('Building the emoji font...', 'This takes up to a minute.');
+    DownloadPage.ProgressBar.Style := npbstMarquee;
+    ExtractTemporaryFile('EmojiFontBuilder.exe');
+    ExtractTemporaryFile(Key + '.ttf');
+    ExtractTemporaryFile(Key + '.txt');
+    Log('Building font for pack ' + Key);
+    if not Exec(Tmp + 'EmojiFontBuilder.exe',
+                '"' + Tmp + Archive + '" "' + Tmp + Key + '.txt" "' + Tmp + Key + '.ttf" "' +
+                Tmp + 'RocketChatEmojiset.ttf"',
+                Tmp, SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+    begin
+      SuppressibleMsgBox('Building the emoji font failed (code ' + IntToStr(ResultCode) + ').',
+                         mbCriticalError, MB_OK, IDOK);
+      exit;
+    end;
+    DeleteFile(Tmp + Archive);
+    Result := True;
+  finally
+    DownloadPage.ProgressBar.Style := npbstNormal;
+    DownloadPage.Hide;
+  end;
+end;
+
 procedure InitializeWizard();
 var
   i, Y: Integer;
-  Captions, Infos: array[0..3] of String;
+  Captions, Infos: array[0..4] of String;
 begin
-  Infos[0] := '{#Info_emojione}';
-  Infos[1] := '{#Info_twemoji}';
-  Infos[2] := '{#Info_noto}';
-  Infos[3] := '{#Info_openmoji}';
   PackKeys[0] := 'emojione'; Captions[0] := 'EmojiOne  -  the classic Rocket.Chat emojis (before 8.7)';
-  PackKeys[1] := 'twemoji';  Captions[1] := 'Twemoji  -  Twitter / Discord style';
-  PackKeys[2] := 'noto';     Captions[2] := 'Noto Color Emoji  -  Google / Android style';
-  PackKeys[3] := 'openmoji'; Captions[3] := 'OpenMoji  -  open-source line-art style';
+  PackKeys[1] := 'apple';    Captions[1] := 'Apple  -  iPhone / Mac style';
+  PackKeys[2] := 'twemoji';  Captions[2] := 'Twemoji  -  Twitter / Discord style';
+  PackKeys[3] := 'noto';     Captions[3] := 'Noto Color Emoji  -  Google / Android style';
+  PackKeys[4] := 'openmoji'; Captions[4] := 'OpenMoji  -  open-source line-art style';
+  Infos[0] := '{#Info_emojione}';
+  Infos[1] := '{#Info_apple}';
+  Infos[2] := '{#Info_twemoji}';
+  Infos[3] := '{#Info_noto}';
+  Infos[4] := '{#Info_openmoji}';
+
+  DownloadPage := CreateDownloadPage('Getting the emoji images',
+    'The chosen emoji style is downloaded from its official package and turned into a font.',
+    @OnDownloadProgress);
 
   PackPage := CreateCustomPage(wpInfoBefore, 'Choose an emoji style',
     'Rocket.Chat will show emojis in this style. Run the setup again any time to switch.');
@@ -120,7 +238,7 @@ begin
     PackInfo[i].Left := ScaleX(18);
     PackInfo[i].Top := Y + ScaleY(18);
     PackInfo[i].Font.Color := clGray;
-    Y := Y + ScaleY(38);
+    Y := Y + ScaleY(36);
   end;
 
   PreviewLabel := TNewStaticText.Create(PackPage);
@@ -137,6 +255,13 @@ begin
   { select the default only now: it fires OnClick, which needs Preview }
   PackRadio[0].Checked := True;
   ShowPreview(nil);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID = PackPage.ID then
+    Result := PrepareFont();
 end;
 
 function RocketChatInstalled(): Boolean;
@@ -159,13 +284,20 @@ begin
   end;
 end;
 
-{ Rocket.Chat (Chromium) reads the installed fonts only at startup, so it must
+{ Silent installs never see the chooser page, so build the font here.
+  Rocket.Chat (Chromium) reads the installed fonts only at startup, so it must
   be fully closed. Closing the window only hides it to the tray. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
 begin
   Result := '';
+  if WizardSilent() and not FileExists(ExpandConstant('{tmp}\RocketChatEmojiset.ttf')) then
+    if not PrepareFont() then
+    begin
+      Result := 'Could not get the emoji images.';
+      exit;
+    end;
   if RocketChatRunning() then
   begin
     if WizardSilent() or (MsgBox('Rocket.Chat is running. It has to be closed completely for the new emojis to show up.' + #13#10#13#10 +

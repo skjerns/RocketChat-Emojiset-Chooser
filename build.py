@@ -1,16 +1,20 @@
 """
-One-step build: download the emoji packs, build one font per pack, compile the
-Inno Setup installer -> dist/RocketChat-Emojiset-Chooser-Setup.exe
+Build the installer -> dist/RocketChat-Emojiset-Chooser-Setup.exe
 
-    python build.py            # all packs
-    python build.py emojione   # only some packs (installer still expects all)
+The installer contains NO emoji artwork. For every pack it contains
+  * a template font (code points, ligatures, metrics; no images)
+  * a manifest (glyph id -> image file inside the official package)
+  * a small preview strip for the chooser page
+At install time it downloads the official package (pinned version, SHA-256
+checked) and converter/EmojiFontBuilder.exe builds the font locally.
+
+    python build.py
 """
 
+import hashlib
 import io
 import os
-import shutil
 import subprocess
-import sys
 import tarfile
 import urllib.request
 import zipfile
@@ -19,105 +23,92 @@ import build_font
 import coverage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "build", "sources")
-FONTS = os.path.join(HERE, "build", "fonts")
+BUILD = os.path.join(HERE, "build")
+ARCHIVES = os.path.join(BUILD, "archives")
+SOURCES = os.path.join(BUILD, "sources")
+PACKS_OUT = os.path.join(BUILD, "packs")
+CSC = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 ISCC_CANDIDATES = [
     os.path.expandvars(r"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"),
     r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
     r"C:\Program Files\Inno Setup 6\ISCC.exe",
 ]
 
+NPM = "https://registry.npmjs.org/"
 
-def download(url):
-    print("  downloading", url)
-    return urllib.request.urlopen(url).read()
-
-
-def rmtree(path):
-    """shutil.rmtree that also removes git's read-only files on Windows."""
-    def onexc(func, p, exc):
-        os.chmod(p, 0o666)
-        func(p)
-    if os.path.isdir(path):
-        shutil.rmtree(path, onexc=onexc)
-
-
-def sparse_clone(repo, subdir, dest, *more):
-    """Fetch only one folder of a GitHub repo (shallow, sparse)."""
-    rmtree(dest)
-    subprocess.run(["git", "clone", "--depth", "1", "--filter=blob:none",
-                    "--sparse", "https://github.com/%s.git" % repo, dest], check=True)
-    subprocess.run(["git", "-C", dest, "sparse-checkout", "set", subdir, *more], check=True)
-
-
-def fetch_emojione(d):
-    data = download("https://registry.npmjs.org/emojione-assets/-/emojione-assets-4.5.0.tgz")
-    with tarfile.open(fileobj=io.BytesIO(data)) as tf:
-        for m in tf.getmembers():
-            if m.isfile() and m.name.startswith("package/png/128/"):
-                m.name = os.path.basename(m.name)
-                tf.extract(m, d, filter="data")
-
-
-def fetch_twemoji(d):
-    tmp = d + "_git"
-    sparse_clone("jdecked/twemoji", "assets/72x72", tmp)
-    shutil.move(os.path.join(tmp, "assets", "72x72"), d)
-    rmtree(tmp)
-
-
-def fetch_noto(d):
-    tmp = d + "_git"
-    sparse_clone("googlefonts/noto-emoji", "2D/png/128", tmp,
-                 "third_party/region-flags/png")
-    shutil.move(os.path.join(tmp, "2D", "png", "128"), d)
-    # Flags live separately, named by region code (DE.png, GB-ENG.png).
-    flags = os.path.join(tmp, "third_party", "region-flags", "png")
-    for fn in os.listdir(flags):
-        code = fn[:-4].upper()
-        if len(code) == 2 and code.isalpha():          # DE -> regional indicators
-            cps = [0x1F1E6 + ord(c) - ord("A") for c in code]
-        elif code in ("GB-ENG", "GB-SCT", "GB-WLS"):   # subdivision tag flags
-            tag = code.replace("-", "").lower()
-            cps = [0x1F3F4] + [0xE0000 + ord(c) for c in tag] + [0xE007F]
-        else:
-            continue
-        src = os.path.join(flags, fn)
-        with open(src, "rb") as f:
-            head = f.read(8)
-        if head[1:4] != b"PNG":
-            # git symlink checked out as a text file holding the target name
-            with open(src, encoding="utf8") as f:
-                src = os.path.join(flags, os.path.basename(f.read().strip()))
-        shutil.copy(src,
-                    os.path.join(d, "-".join("%x" % c for c in cps) + ".png"))
-    rmtree(tmp)
-
-
-def fetch_openmoji(d):
-    data = download("https://github.com/hfg-gmuend/openmoji/releases/download/"
-                    "17.0.0/openmoji-618x618-color.zip")
-    os.makedirs(d, exist_ok=True)
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        for n in z.namelist():
-            if n.lower().endswith(".png"):
-                with open(os.path.join(d, os.path.basename(n)), "wb") as f:
-                    f.write(z.read(n))
-
-
+# key: (display name, url, sha256, member prefix inside the archive, credit)
 PACKS = {
-    "emojione": ("EmojiOne 4.5", fetch_emojione,
-                 "Emoji artwork provided by EmojiOne (https://www.joypixels.com), "
-                 "EmojiOne Free License."),
-    "twemoji": ("Twemoji", fetch_twemoji,
-                "Twemoji graphics by Twitter, Inc. and other contributors "
-                "(https://github.com/jdecked/twemoji), CC-BY 4.0."),
-    "noto": ("Noto Color Emoji", fetch_noto,
-             "Noto Emoji by Google (https://github.com/googlefonts/noto-emoji), "
-             "Apache License 2.0."),
-    "openmoji": ("OpenMoji", fetch_openmoji,
-                 "OpenMoji (https://openmoji.org), CC-BY-SA 4.0."),
+    "apple": (
+        "Apple", NPM + "emoji-datasource-apple/-/emoji-datasource-apple-16.0.0.tgz",
+        "b34d1665e136f163b0d4433318df151895b785186e8c729b2211b43017945075",
+        "package/img/apple/64/",
+        "Apple emoji images from the emoji-datasource-apple package "
+        "(https://github.com/iamcal/emoji-data). Copyright Apple Inc."),
+    "emojione": (
+        "EmojiOne 4.5", NPM + "emojione-assets/-/emojione-assets-4.5.0.tgz",
+        "f55c1e3f230f1d552f17d18c936181234c9b155e304002d865124e6b0048acb5",
+        "package/png/128/",
+        "Emoji artwork provided by EmojiOne (https://www.joypixels.com)."),
+    "twemoji": (
+        "Twemoji", NPM + "emoji-datasource-twitter/-/emoji-datasource-twitter-16.0.0.tgz",
+        "f64a530c63bca463bd8317fdc4615ce63a53a0c65018e4ce2d848aaba7a28877",
+        "package/img/twitter/64/",
+        "Twemoji graphics by Twitter, Inc. and contributors, CC-BY 4.0."),
+    "noto": (
+        "Noto Color Emoji", NPM + "emoji-datasource-google/-/emoji-datasource-google-16.0.0.tgz",
+        "fb5fd131b362aab7a55542d2a147a79708cce0a8b1c1bbacd470172708b5c438",
+        "package/img/google/64/",
+        "Noto Emoji by Google, Apache License 2.0."),
+    "openmoji": (
+        "OpenMoji", "https://github.com/hfg-gmuend/openmoji/releases/download/17.0.0/"
+                    "openmoji-72x72-color.zip",
+        "fee0c272d0105f5b37e63dcc60c3759bda5a90c5ba2b160f64eaa768149eb5e9",
+        "",
+        "OpenMoji (https://openmoji.org), CC-BY-SA 4.0."),
 }
+
+
+def archive_path(key):
+    url = PACKS[key][1]
+    return os.path.join(ARCHIVES, key + (".zip" if url.endswith(".zip") else ".tgz"))
+
+
+def fetch(key):
+    """Download the pinned package (cached) and check its SHA-256."""
+    name, url, sha, prefix, _ = PACKS[key]
+    path = archive_path(key)
+    if not os.path.isfile(path):
+        os.makedirs(ARCHIVES, exist_ok=True)
+        print("  downloading", url)
+        with open(path, "wb") as f:
+            f.write(urllib.request.urlopen(url).read())
+    digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    if digest != sha:
+        raise SystemExit("SHA-256 mismatch for %s: %s" % (path, digest))
+    return path
+
+
+def extract(key, path):
+    """Unpack the pack's PNGs to build/sources/<key> (used for the template
+    and the preview only; they are not shipped)."""
+    prefix = PACKS[key][3]
+    d = os.path.join(SOURCES, key)
+    if os.path.isdir(d) and os.listdir(d):
+        return d
+    os.makedirs(d, exist_ok=True)
+    if path.endswith(".zip"):
+        with zipfile.ZipFile(path) as z:
+            for n in z.namelist():
+                if n.startswith(prefix) and n.lower().endswith(".png") and "/" not in n[len(prefix):]:
+                    with open(os.path.join(d, n[len(prefix):]), "wb") as f:
+                        f.write(z.read(n))
+    else:
+        with tarfile.open(path) as tf:
+            for m in tf.getmembers():
+                if m.isfile() and m.name.startswith(prefix) and "/" not in m.name[len(prefix):]:
+                    m.name = m.name[len(prefix):]
+                    tf.extract(m, d, filter="data")
+    return d
 
 
 PREVIEW = [0x1F600, 0x1F602, 0x1F60D, 0x1F914, 0x1F44D, 0x2764, 0x1F389,
@@ -141,27 +132,38 @@ def make_preview(png_dir, out_bmp, size=32, gap=6):
     strip.save(out_bmp)
 
 
+def compile_converter():
+    src = os.path.join(HERE, "converter", "EmojiFontBuilder.cs")
+    out = os.path.join(BUILD, "EmojiFontBuilder.exe")
+    subprocess.run([CSC, "/nologo", "/optimize+", "/target:exe", "/platform:anycpu",
+                    "/out:" + out, "/r:System.Drawing.dll", "/r:System.IO.Compression.dll",
+                    "/r:System.IO.Compression.FileSystem.dll", src], check=True)
+    return out
+
+
 def main():
-    wanted = sys.argv[1:] or list(PACKS)
-    os.makedirs(FONTS, exist_ok=True)
-    emoji_test = os.path.join(HERE, "build", "emoji-test.txt")
-    coverage.load_emoji_test(emoji_test)       # downloads it if missing
-    for key in wanted:
-        name, fetch, credit = PACKS[key]
+    os.makedirs(PACKS_OUT, exist_ok=True)
+    emoji_test = os.path.join(BUILD, "emoji-test.txt")
+    coverage.load_emoji_test(emoji_test)          # downloads it if missing
+
+    info = []
+    for key, (name, url, sha, prefix, credit) in PACKS.items():
         print("==", name)
-        d = os.path.join(SRC, key)
-        if not os.path.isdir(d):
-            fetch(d)
-        build_font.build(d, os.path.join(FONTS, key + ".ttf"), pack=name, credit=credit)
-        make_preview(d, os.path.join(FONTS, key + ".bmp"))
+        d = extract(key, fetch(key))
+        build_font.build(d, os.path.join(PACKS_OUT, key + ".ttf"), pack=name, credit=credit,
+                         manifest=os.path.join(PACKS_OUT, key + ".txt"), member_prefix=prefix)
+        make_preview(d, os.path.join(PACKS_OUT, key + ".bmp"))
+        n, total, upto = coverage.coverage(d, emoji_test)
+        size_mb = os.path.getsize(archive_path(key)) / 1e6
+        info.append('#define Info_%s "%s / %s emojis  |  complete up to %s  |  %d MB download"'
+                    % (key, format(n, ","), format(total, ","), upto, round(size_mb)))
+        info.append('#define Url_%s "%s"' % (key, url))
+        info.append('#define Sha_%s "%s"' % (key, sha))
+        info.append('#define Ext_%s "%s"' % (key, os.path.splitext(archive_path(key))[1]))
+    with open(os.path.join(PACKS_OUT, "packinfo.iss"), "w", encoding="utf8") as f:
+        f.write("\n".join(info) + "\n")
 
-    # coverage line shown under each pack in the installer
-    with open(os.path.join(FONTS, "packinfo.iss"), "w", encoding="utf8") as f:
-        for key in PACKS:
-            n, total, upto = coverage.coverage(os.path.join(SRC, key), emoji_test)
-            f.write('#define Info_%s "%s / %s emojis  |  complete up to %s"\n'
-                    % (key, format(n, ","), format(total, ","), upto))
-
+    compile_converter()
     iscc = next((p for p in ISCC_CANDIDATES if os.path.isfile(p)), None)
     if not iscc:
         raise SystemExit("Inno Setup 6 not found (winget install JRSoftware.InnoSetup)")
