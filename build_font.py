@@ -30,13 +30,13 @@ PS_NAME = "AppleColorEmoji"
 VERSION = "1.000"
 
 UPEM = 2048
-PPEM = 109                       # 128 px bitmaps at ppem 109 (like Noto Color Emoji)
+PPEM = 128                       # reference strike: emoji image is exactly 1em
 IMG = 128
-ADVANCE = round(UPEM * IMG / PPEM)   # ~ 2405
+ADVANCE = UPEM                   # 1em wide, so Rocket.Chat's 1em emoji box never clips it
 ASCENT = 1900
 DESCENT = 500
 # vertical position of the bitmap: bottom of the image this many px below baseline
-BITMAP_DESCENT_PX = 18
+BITMAP_DESCENT_PX = 15           # at PPEM; ~0.12em below the baseline
 
 # Code points we never map, so the font can never take over ordinary text
 # (digits, '#', '*', etc.). Keycap emojis therefore fall back to Segoe UI Emoji.
@@ -59,7 +59,28 @@ def read_png_size(path):
     return struct.unpack(">II", head[16:24])
 
 
-def collect(png_dir):
+def official_sequences(emoji_test):
+    """Map 'sequence without ZWJ' -> real sequence (both without FE0F), from
+    Unicode's emoji-test.txt. EmojiOne file names omit the ZWJ characters."""
+    canon = {}
+    if not emoji_test or not os.path.isfile(emoji_test):
+        return canon
+    for line in open(emoji_test, encoding="utf8"):
+        if "; fully-qualified" not in line:
+            continue
+        cps = tuple(int(x, 16) for x in line.split(";")[0].split()
+                    if int(x, 16) not in (0xFE0F, 0xFE0E))
+        canon.setdefault(tuple(c for c in cps if c != 0x200D), cps)
+    return canon
+
+
+EMOJI_TEST = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "build", "emoji-test.txt")
+
+
+def collect(png_dir, emoji_test=EMOJI_TEST):
+    canon = official_sequences(emoji_test)
+    valid = set(canon.values())
     singles, seqs = {}, {}
     for fn in sorted(os.listdir(png_dir)):
         if not fn.lower().endswith(".png"):
@@ -78,6 +99,8 @@ def collect(png_dir):
         cps = tuple(c for c in cps if c not in (0xFE0F, 0xFE0E))
         if not cps or any(skip_cp(c) for c in cps):
             continue
+        if len(cps) > 1 and cps not in valid:
+            cps = canon.get(cps, cps)           # re-insert missing ZWJs
         path = os.path.join(png_dir, fn)
         if len(cps) == 1:
             singles.setdefault(cps[0], path)

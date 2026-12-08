@@ -4,8 +4,9 @@
 ; Uninstall via Settings > Apps ("Rocket.Chat Old Emojis").
 
 #define AppName "Rocket.Chat Old Emojis"
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 #define FontName "Apple Color Emoji"
+#include "build\fonts\packinfo.iss"
 
 [Setup]
 AppId={{6C1C3E0B-6E43-4E5B-9C0A-0E2B8E5C7A41}
@@ -24,6 +25,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 DefaultDirName={autopf}\RocketChatOldEmojis
 DisableDirPage=yes
 DisableProgramGroupPage=yes
+DisableReadyPage=yes
 InfoBeforeFile=README_install.txt
 OutputDir=dist
 OutputBaseFilename=RocketChatOldEmojis-Setup
@@ -32,34 +34,110 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName={#AppName}
 MinVersion=10.0.17763
-
-[Types]
-Name: "custom"; Description: "Emoji style"; Flags: iscustom
-
-[Components]
-Name: "emojione"; Description: "EmojiOne – the classic Rocket.Chat emojis (before 8.7)"; Flags: exclusive
-Name: "twemoji";  Description: "Twemoji – Twitter / Discord style"; Flags: exclusive
-Name: "noto";     Description: "Noto Color Emoji – Google / Android style"; Flags: exclusive
-Name: "openmoji"; Description: "OpenMoji – open-source line-art style"; Flags: exclusive
+WizardSizePercent=110,120
 
 [InstallDelete]
 ; switching styles: remove the previously installed pack
-Type: files; Name: "{autofonts}\RocketChatOldEmojis-emojione.ttf"; Components: not emojione
-Type: files; Name: "{autofonts}\RocketChatOldEmojis-twemoji.ttf";  Components: not twemoji
-Type: files; Name: "{autofonts}\RocketChatOldEmojis-noto.ttf";     Components: not noto
-Type: files; Name: "{autofonts}\RocketChatOldEmojis-openmoji.ttf"; Components: not openmoji
+Type: files; Name: "{autofonts}\RocketChatOldEmojis-emojione.ttf"; Check: not IsPack('emojione')
+Type: files; Name: "{autofonts}\RocketChatOldEmojis-twemoji.ttf";  Check: not IsPack('twemoji')
+Type: files; Name: "{autofonts}\RocketChatOldEmojis-noto.ttf";     Check: not IsPack('noto')
+Type: files; Name: "{autofonts}\RocketChatOldEmojis-openmoji.ttf"; Check: not IsPack('openmoji')
 
 [Files]
-Source: "build\fonts\emojione.ttf"; DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-emojione.ttf"; FontInstall: "{#FontName}"; Components: emojione; Flags: ignoreversion
-Source: "build\fonts\twemoji.ttf";  DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-twemoji.ttf";  FontInstall: "{#FontName}"; Components: twemoji;  Flags: ignoreversion
-Source: "build\fonts\noto.ttf";     DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-noto.ttf";     FontInstall: "{#FontName}"; Components: noto;     Flags: ignoreversion
-Source: "build\fonts\openmoji.ttf"; DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-openmoji.ttf"; FontInstall: "{#FontName}"; Components: openmoji; Flags: ignoreversion
+Source: "build\fonts\emojione.ttf"; DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-emojione.ttf"; FontInstall: "{#FontName}"; Check: IsPack('emojione'); Flags: ignoreversion
+Source: "build\fonts\twemoji.ttf";  DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-twemoji.ttf";  FontInstall: "{#FontName}"; Check: IsPack('twemoji');  Flags: ignoreversion
+Source: "build\fonts\noto.ttf";     DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-noto.ttf";     FontInstall: "{#FontName}"; Check: IsPack('noto');     Flags: ignoreversion
+Source: "build\fonts\openmoji.ttf"; DestDir: "{autofonts}"; DestName: "RocketChatOldEmojis-openmoji.ttf"; FontInstall: "{#FontName}"; Check: IsPack('openmoji'); Flags: ignoreversion
 Source: "README_install.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "build\fonts\*.bmp"; Flags: dontcopy
 
 [Run]
 Filename: "{localappdata}\Programs\Rocket.Chat\Rocket.Chat.exe"; Description: "Start Rocket.Chat now"; Flags: postinstall nowait skipifsilent; Check: RocketChatInstalled
 
 [Code]
+const
+  PackCount = 4;
+var
+  PackPage: TWizardPage;
+  PackRadio: array[0..3] of TNewRadioButton;
+  PackKeys: array[0..3] of String;
+  Preview: TBitmapImage;
+  PreviewLabel: TNewStaticText;
+  PackInfo: array[0..3] of TNewStaticText;
+
+function SelectedPack(): String;
+var
+  i: Integer;
+begin
+  Result := 'emojione';
+  if PackPage = nil then exit;
+  for i := 0 to PackCount - 1 do
+    if PackRadio[i].Checked then
+      Result := PackKeys[i];
+end;
+
+function IsPack(Key: String): Boolean;
+begin
+  Result := SelectedPack() = Key;
+end;
+
+procedure ShowPreview(Sender: TObject);
+begin
+  Preview.Bitmap.LoadFromFile(ExpandConstant('{tmp}\') + SelectedPack() + '.bmp');
+end;
+
+procedure InitializeWizard();
+var
+  i, Y: Integer;
+  Captions, Infos: array[0..3] of String;
+begin
+  Infos[0] := '{#Info_emojione}';
+  Infos[1] := '{#Info_twemoji}';
+  Infos[2] := '{#Info_noto}';
+  Infos[3] := '{#Info_openmoji}';
+  PackKeys[0] := 'emojione'; Captions[0] := 'EmojiOne  -  the classic Rocket.Chat emojis (before 8.7)';
+  PackKeys[1] := 'twemoji';  Captions[1] := 'Twemoji  -  Twitter / Discord style';
+  PackKeys[2] := 'noto';     Captions[2] := 'Noto Color Emoji  -  Google / Android style';
+  PackKeys[3] := 'openmoji'; Captions[3] := 'OpenMoji  -  open-source line-art style';
+
+  PackPage := CreateCustomPage(wpInfoBefore, 'Choose an emoji style',
+    'Rocket.Chat will show emojis in this style. Run the setup again any time to switch.');
+
+  Y := 0;
+  for i := 0 to PackCount - 1 do
+  begin
+    ExtractTemporaryFile(PackKeys[i] + '.bmp');
+    PackRadio[i] := TNewRadioButton.Create(PackPage);
+    PackRadio[i].Parent := PackPage.Surface;
+    PackRadio[i].Caption := Captions[i];
+    PackRadio[i].Top := Y;
+    PackRadio[i].Width := PackPage.SurfaceWidth;
+    PackRadio[i].Height := ScaleY(20);
+    PackRadio[i].OnClick := @ShowPreview;
+    PackInfo[i] := TNewStaticText.Create(PackPage);
+    PackInfo[i].Parent := PackPage.Surface;
+    PackInfo[i].Caption := Infos[i];
+    PackInfo[i].Left := ScaleX(18);
+    PackInfo[i].Top := Y + ScaleY(18);
+    PackInfo[i].Font.Color := clGray;
+    Y := Y + ScaleY(38);
+  end;
+  PackRadio[0].Checked := True;
+
+  PreviewLabel := TNewStaticText.Create(PackPage);
+  PreviewLabel.Parent := PackPage.Surface;
+  PreviewLabel.Caption := 'Preview:';
+  PreviewLabel.Top := Y + ScaleY(2);
+
+  Preview := TBitmapImage.Create(PackPage);
+  Preview.Parent := PackPage.Surface;
+  Preview.Top := PreviewLabel.Top + PreviewLabel.Height + ScaleY(6);
+  Preview.Width := ScaleX(414);
+  Preview.Height := ScaleY(40);
+  Preview.Stretch := True;
+  ShowPreview(nil);
+end;
+
 function RocketChatInstalled(): Boolean;
 begin
   Result := FileExists(ExpandConstant('{localappdata}\Programs\Rocket.Chat\Rocket.Chat.exe'));

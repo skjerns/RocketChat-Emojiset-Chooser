@@ -16,6 +16,7 @@ import urllib.request
 import zipfile
 
 import build_font
+import coverage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "build", "sources")
@@ -119,9 +120,32 @@ PACKS = {
 }
 
 
+PREVIEW = [0x1F600, 0x1F602, 0x1F60D, 0x1F914, 0x1F44D, 0x2764, 0x1F389,
+           0x1F680, 0x1F525, 0x1F440, (0x1F1E9, 0x1F1EA)]
+
+
+def make_preview(png_dir, out_bmp, size=32, gap=6):
+    """A strip of sample emojis on white, as BMP for the installer page."""
+    from PIL import Image
+    singles, seqs = build_font.collect(png_dir)
+    w = len(PREVIEW) * (size + gap) - gap + 8
+    strip = Image.new("RGB", (w, size + 8), "white")
+    x = 4
+    for e in PREVIEW:
+        path = seqs.get(e) if isinstance(e, tuple) else singles.get(e)
+        if path:
+            im = Image.open(path).convert("RGBA")
+            im.thumbnail((size, size), Image.LANCZOS)
+            strip.paste(im, (x + (size - im.width) // 2, 4 + (size - im.height) // 2), im)
+        x += size + gap
+    strip.save(out_bmp)
+
+
 def main():
     wanted = sys.argv[1:] or list(PACKS)
     os.makedirs(FONTS, exist_ok=True)
+    emoji_test = os.path.join(HERE, "build", "emoji-test.txt")
+    coverage.load_emoji_test(emoji_test)       # downloads it if missing
     for key in wanted:
         name, fetch, credit = PACKS[key]
         print("==", name)
@@ -129,6 +153,14 @@ def main():
         if not os.path.isdir(d):
             fetch(d)
         build_font.build(d, os.path.join(FONTS, key + ".ttf"), pack=name, credit=credit)
+        make_preview(d, os.path.join(FONTS, key + ".bmp"))
+
+    # coverage line shown under each pack in the installer
+    with open(os.path.join(FONTS, "packinfo.iss"), "w", encoding="utf8") as f:
+        for key in PACKS:
+            n, total, upto = coverage.coverage(os.path.join(SRC, key), emoji_test)
+            f.write('#define Info_%s "%s / %s emojis  |  complete up to %s"\n'
+                    % (key, format(n, ","), format(total, ","), upto))
 
     iscc = next((p for p in ISCC_CANDIDATES if os.path.isfile(p)), None)
     if not iscc:

@@ -6,6 +6,13 @@ Rocket.Chat 8.7 dropped its own emoji images and now uses the Windows emojis. Th
 
 ![Comparison](docs/comparison.png)
 
+| Pack | Emojis | Complete up to |
+|---|---|---|
+| EmojiOne (classic Rocket.Chat) | 2,768 / 3,963 | Emoji 11.0 (2018) |
+| Twemoji | 3,932 / 3,963 | Emoji 17.0 (2025) |
+| Noto Color Emoji | 3,951 / 3,963 | Emoji 18.0 (2026) |
+| OpenMoji | 3,932 / 3,963 | Emoji 17.0 (2025) |
+
 - Installs a font for your user only: no admin rights needed, no system files changed.
 - Emojis a pack doesn't have still show in the Windows style.
 - Run it again to switch style. Uninstall via Settings › Apps.
