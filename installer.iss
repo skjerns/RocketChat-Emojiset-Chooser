@@ -4,7 +4,7 @@
 ; Uninstall via Settings > Apps ("Rocket.Chat Emojiset Chooser").
 
 #define AppName "Rocket.Chat Emojiset Chooser"
-#define AppVersion "1.2.1"
+#define AppVersion "1.2.2"
 #define FontName "Apple Color Emoji"
 #include "build\fonts\packinfo.iss"
 
@@ -122,7 +122,6 @@ begin
     PackInfo[i].Font.Color := clGray;
     Y := Y + ScaleY(38);
   end;
-  PackRadio[0].Checked := True;
 
   PreviewLabel := TNewStaticText.Create(PackPage);
   PreviewLabel.Parent := PackPage.Surface;
@@ -135,6 +134,8 @@ begin
   Preview.Width := ScaleX(414);
   Preview.Height := ScaleY(40);
   Preview.Stretch := True;
+  { select the default only now: it fires OnClick, which needs Preview }
+  PackRadio[0].Checked := True;
   ShowPreview(nil);
 end;
 
