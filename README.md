@@ -2,25 +2,27 @@
 
 Rocket.Chat 8.7 dropped its own emoji images and now uses the Windows emojis. This installer lets you pick a different emoji style for Rocket.Chat: the classic EmojiOne set, Apple, Twemoji, Noto or OpenMoji.
 
-**[⬇ Download RocketChat-Emojiset-Chooser-Setup.exe](https://github.com/skjerns/RocketChat-Emojiset-Chooser/releases/latest/download/RocketChat-Emojiset-Chooser-Setup.exe)** (2 MB)  ·  or [install manually without the installer](MANUAL_INSTALL.md)
+**[⬇ Download RocketChat-Emojiset-Chooser-Setup.exe](https://github.com/skjerns/RocketChat-Emojiset-Chooser/releases/latest/download/RocketChat-Emojiset-Chooser-Setup.exe)** (6 MB)  ·  or [install manually without the installer](MANUAL_INSTALL.md)
 
 ![Comparison](docs/comparison.png)
 
-| Style | Emojis | Complete up to | Download during setup |
+| Style | Type | Emojis | Complete up to |
 |---|---|---|---|
-| EmojiOne (classic Rocket.Chat) | 2,768 / 3,963 | Emoji 11.0 (2018) | 88 MB |
-| Apple | 3,766 / 3,963 | Emoji 16.0 (2024) | 99 MB |
-| Twemoji | 3,769 / 3,963 | Emoji 16.0 (2024) | 62 MB |
-| Noto Color Emoji | 3,769 / 3,963 | Emoji 16.0 (2024) | 74 MB |
-| OpenMoji | 3,932 / 3,963 | Emoji 17.0 (2025) | 8 MB |
+| EmojiOne (classic Rocket.Chat) | image-based, 88 MB download during setup | 2,768 / 3,963 | Emoji 11.0 (2018) |
+| Apple | image-based, 99 MB download during setup | 3,766 / 3,963 | Emoji 16.0 (2024) |
+| Twemoji | **vector** | 3,932 / 3,963 | Emoji 17.0 (2025) |
+| Noto Color Emoji | **vector**, Windows 11 | 3,951 / 3,963 | Emoji 18.0 (2026) |
+| OpenMoji | **vector** | 3,932 / 3,963 | Emoji 17.0 (2025) |
+
+Vector styles stay sharp at every size and zoom level. EmojiOne and Apple only exist as images; Windows enlarges emoji images in a blocky way, so the fonts contain 23 pre-scaled sizes to keep that barely visible.
 
 - Installs a font for your user only: no admin rights needed, no system files changed.
 - Emojis a style doesn't have still show in the Windows style.
 - Run it again to switch style. Uninstall via Settings › Apps.
-- Silent install: `RocketChat-Emojiset-Chooser-Setup.exe /VERYSILENT /PACK=apple` (`emojione`, `apple`, `twemoji`, `noto`, `openmoji`).
+- Silent install: `RocketChat-Emojiset-Chooser-Setup.exe /VERYSILENT /PACK=twemoji` (`emojione`, `apple`, `twemoji`, `noto`, `openmoji`).
 
-**How it works:** Rocket.Chat's CSS asks for `"Apple Color Emoji"` before `"Segoe UI Emoji"`, so a font registered under that name wins. The installer contains no emoji images. It downloads the chosen style's official package (pinned version, SHA-256 checked) from npm or GitHub, and [`EmojiFontBuilder`](converter/EmojiFontBuilder.cs) turns it into a font on your PC.
+**How it works:** Rocket.Chat's CSS asks for `"Apple Color Emoji"` before `"Segoe UI Emoji"`, so a font registered under that name wins. The vector styles are open-licensed fonts, renamed and resized for Rocket.Chat ([`vector_font.py`](vector_font.py)). For EmojiOne and Apple the installer contains no images: it downloads the official package (pinned version, SHA-256 checked) from npm, and [`EmojiFontBuilder`](converter/EmojiFontBuilder.cs) turns it into a font on your PC.
 
-Build it yourself with `python build.py` (needs fontTools, Pillow and Inno Setup 6).
+Build it yourself with `python build.py` (needs fontTools, Pillow, nanoemoji, uharfbuzz and Inno Setup 6).
 
-Image sources: [emoji-data](https://github.com/iamcal/emoji-data) (Apple © Apple Inc., Twemoji CC-BY 4.0, Noto Apache 2.0) · [emojione-assets](https://www.npmjs.com/package/emojione-assets) (© EmojiOne/JoyPixels) · [OpenMoji](https://openmoji.org) (CC-BY-SA 4.0)
+Sources: [emoji-data](https://github.com/iamcal/emoji-data) (Apple © Apple Inc.) · [emojione-assets](https://www.npmjs.com/package/emojione-assets) (© EmojiOne/JoyPixels) · [Twemoji](https://github.com/jdecked/twemoji) (CC-BY 4.0) · [Noto Emoji](https://github.com/googlefonts/noto-emoji) (OFL 1.1) · [OpenMoji](https://openmoji.org) (CC-BY-SA 4.0)

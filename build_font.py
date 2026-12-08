@@ -123,9 +123,10 @@ def collect(png_dir, emoji_test=EMOJI_TEST):
 
 # Bitmap sizes (pixels per em) stored in the font. Rocket.Chat shows emojis at
 # 12 / 14 / 22 / 44 CSS px, times the display scaling (100/125/150/200 %).
-# Windows scales bitmap emojis with nearest-neighbour, so every size it has to
-# pick from should be close to a size that is actually displayed.
-STRIKES = [12, 15, 18, 22, 28, 33, 44, 55, 66]
+# Windows picks the nearest stored size and scales it with nearest-neighbour
+# (blocky). Sizes ~8 % apart keep that scaling under ~4 %, which is hardly
+# visible, at any zoom level.
+STRIKES = [12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 30, 33, 36, 39, 42, 44, 48, 52, 55, 60, 66]
 
 
 QUANTIZE = True  # 256-colour palette PNGs: ~3x smaller, visually identical

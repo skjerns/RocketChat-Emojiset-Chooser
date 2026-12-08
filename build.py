@@ -21,6 +21,7 @@ import zipfile
 
 import build_font
 import coverage
+import vector_font
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, "build")
@@ -66,6 +67,79 @@ PACKS = {
         "",
         "OpenMoji (https://openmoji.org), CC-BY-SA 4.0."),
 }
+
+
+# Styles that exist as vector (COLR) color fonts under open licenses. These
+# stay sharp at every size and are shipped inside the installer (the PNG
+# packages above are then only used for the preview strip).
+VECTOR = {
+    # key: (url, sha256, file inside zip or None, credit)
+    "twemoji": (None, None, None,
+                "Twemoji graphics by Twitter, Inc. and contributors "
+                "(https://github.com/jdecked/twemoji), CC-BY 4.0."),
+    "noto": ("https://raw.githubusercontent.com/googlefonts/noto-emoji/"
+             "v2026-09-24-unicode18_0/2D/fonts/Noto-COLRv1.ttf",
+             "b8e25ea68db82f9e4d0aee921f4420be2be39887bd5c893a2ad98710531f9d0c", None,
+             "Noto Emoji by Google (https://github.com/googlefonts/noto-emoji), OFL 1.1."),
+    "openmoji": ("https://github.com/hfg-gmuend/openmoji/releases/download/17.0.0/openmoji-font.zip",
+                 "1de61d8dcb38d0bebbdd13c7057a65f5d957ead36ce4b61bd635f84e6f3cadba",
+                 "OpenMoji-color-glyf_colr_0/OpenMoji-color-glyf_colr_0.ttf",
+                 "OpenMoji (https://openmoji.org), CC-BY-SA 4.0."),
+}
+VECTOR_DIR = os.path.join(BUILD, "vector")
+TWEMOJI_TAG = "v17.0.3"
+
+
+def build_twemoji_colr():
+    """Twemoji has no current ready-made vector font, so build one from its
+    official SVGs with Google's nanoemoji (COLRv0: works on Windows 10 too).
+    Takes ~30 minutes once; the result is cached."""
+    out = os.path.join(VECTOR_DIR, "build", "Twemoji-COLRv0.ttf")
+    if os.path.isfile(out):
+        return out
+    git = os.path.join(VECTOR_DIR, "twemoji_git")
+    if not os.path.isdir(git):
+        subprocess.run(["git", "clone", "--depth", "1", "--branch", TWEMOJI_TAG, "--filter=blob:none",
+                        "--sparse", "https://github.com/jdecked/twemoji.git", git], check=True)
+        subprocess.run(["git", "-C", git, "sparse-checkout", "set", "assets/svg"], check=True)
+    svgs = os.path.join(VECTOR_DIR, "twsvg")
+    os.makedirs(svgs, exist_ok=True)
+    src = os.path.join(git, "assets", "svg")
+    for fn in os.listdir(src):                     # nanoemoji wants emoji_u<cp>_<cp>.svg
+        if fn.endswith(".svg"):
+            cps = [c.lower() for c in fn[:-4].split("-") if c.lower() != "fe0f"]
+            with open(os.path.join(src, fn), "rb") as a, \
+                    open(os.path.join(svgs, "emoji_u" + "_".join(cps) + ".svg"), "wb") as b:
+                b.write(a.read())
+    toml = os.path.join(VECTOR_DIR, "tw.toml")
+    with open(toml, "w") as f:
+        f.write('family = "Twemoji"\noutput_file = "Twemoji-COLRv0.ttf"\n'
+                'color_format = "glyf_colr_0"\nupem = 2048\nwidth = 2048\n'
+                'ascender = 1900\ndescender = -500\n\n[axis.wght]\nname = "Weight"\n'
+                'default = 400\n\n[master.regular]\nstyle_name = "Regular"\n'
+                'srcs = ["twsvg/*.svg"]\n\n[master.regular.position]\nwght = 400\n')
+    subprocess.run(["nanoemoji", "tw.toml"], check=True, cwd=VECTOR_DIR)
+    return out
+
+
+def vector_source(key):
+    if key == "twemoji":
+        return build_twemoji_colr()
+    url, sha, member, _ = VECTOR[key]
+    path = os.path.join(VECTOR_DIR, key + os.path.splitext(url)[1])
+    if not os.path.isfile(path):
+        os.makedirs(VECTOR_DIR, exist_ok=True)
+        print("  downloading", url)
+        with open(path, "wb") as f:
+            f.write(urllib.request.urlopen(url).read())
+    if hashlib.sha256(open(path, "rb").read()).hexdigest() != sha:
+        raise SystemExit("SHA-256 mismatch for " + path)
+    if member:
+        out = os.path.join(VECTOR_DIR, os.path.basename(member))
+        with zipfile.ZipFile(path) as z, open(out, "wb") as f:
+            f.write(z.read(member))
+        return out
+    return path
 
 
 def archive_path(key):
@@ -150,16 +224,31 @@ def main():
     for key, (name, url, sha, prefix, credit) in PACKS.items():
         print("==", name)
         d = extract(key, fetch(key))
-        build_font.build(d, os.path.join(PACKS_OUT, key + ".ttf"), pack=name, credit=credit,
-                         manifest=os.path.join(PACKS_OUT, key + ".txt"), member_prefix=prefix)
         make_preview(d, os.path.join(PACKS_OUT, key + ".bmp"))
-        n, total, upto = coverage.coverage(d, emoji_test)
-        size_mb = os.path.getsize(archive_path(key)) / 1e6
-        info.append('#define Info_%s "%s / %s emojis  |  complete up to %s  |  %d MB download"'
-                    % (key, format(n, ","), format(total, ","), upto, round(size_mb)))
+        for stale in (key + ".ttf", key + ".txt", key + "_v.ttf"):
+            if os.path.isfile(os.path.join(PACKS_OUT, stale)):
+                os.remove(os.path.join(PACKS_OUT, stale))
+
+        if key in VECTOR:
+            # vector font, shipped in the installer
+            out = os.path.join(PACKS_OUT, key + "_v.ttf")
+            vector_font.prepare(vector_source(key), out, name, VECTOR[key][3])
+            n, total, upto = coverage.font_coverage(out, emoji_test)
+            info.append('#define Info_%s "%s / %s emojis  |  complete up to %s  |  vector: sharp at any size"'
+                        % (key, format(n, ","), format(total, ","), upto))
+            url = sha = ext = ""
+        else:
+            # image-based: template + manifest, images downloaded at install time
+            build_font.build(d, os.path.join(PACKS_OUT, key + ".ttf"), pack=name, credit=credit,
+                             manifest=os.path.join(PACKS_OUT, key + ".txt"), member_prefix=prefix)
+            n, total, upto = coverage.coverage(d, emoji_test)
+            size_mb = os.path.getsize(archive_path(key)) / 1e6
+            info.append('#define Info_%s "%s / %s emojis  |  complete up to %s  |  image-based, %d MB download"'
+                        % (key, format(n, ","), format(total, ","), upto, round(size_mb)))
+            ext = os.path.splitext(archive_path(key))[1]
         info.append('#define Url_%s "%s"' % (key, url))
         info.append('#define Sha_%s "%s"' % (key, sha))
-        info.append('#define Ext_%s "%s"' % (key, os.path.splitext(archive_path(key))[1]))
+        info.append('#define Ext_%s "%s"' % (key, ext))
     with open(os.path.join(PACKS_OUT, "packinfo.iss"), "w", encoding="utf8") as f:
         f.write("\n".join(info) + "\n")
 

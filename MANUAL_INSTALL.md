@@ -1,39 +1,39 @@
 # Manual installation (without the installer)
 
-The installer does nothing magic: it builds an emoji font from an official image package and installs it for your user. You can do the same by hand in about five minutes. You need Windows 10 (1809+) or 11 and [Python 3](https://www.python.org/downloads/).
+The installer does nothing magic: it installs an emoji font for your user. You can do the same by hand.
 
-## 1. Get the tools
+## Twemoji, Noto, OpenMoji (vector, easiest)
 
-Open a terminal (Win+R → `cmd`) in an empty folder and run:
+1. Download the font from the [latest release](https://github.com/skjerns/RocketChat-Emojiset-Chooser/releases/latest):
+   `RocketChat-Twemoji.ttf`, `RocketChat-Noto.ttf` (Windows 11 only) or `RocketChat-OpenMoji.ttf`.
+2. Continue with [Install the font](#install-the-font).
+
+## EmojiOne, Apple (image-based, build it yourself)
+
+These two can't be redistributed, so you build the font from the official images. You need [Python 3](https://www.python.org/downloads/). Open a terminal (Win+R → `cmd`) in an empty folder:
 
 ```
 pip install fonttools pillow
 curl -LO https://raw.githubusercontent.com/skjerns/RocketChat-Emojiset-Chooser/main/build_font.py
 ```
 
-## 2. Download the emoji images
+Download and unpack the images (`curl` and `tar` are built into Windows), then build the font. This takes a few minutes.
 
-Pick one style, download its package and unpack it (`curl` and `tar` are built into Windows):
-
-| Style | Download | Image folder after unpacking |
-|---|---|---|
-| EmojiOne (classic Rocket.Chat) | `curl -LO https://registry.npmjs.org/emojione-assets/-/emojione-assets-4.5.0.tgz` | `package\png\128` |
-| Apple | `curl -LO https://registry.npmjs.org/emoji-datasource-apple/-/emoji-datasource-apple-16.0.0.tgz` | `package\img\apple\64` |
-| Twemoji | `curl -LO https://registry.npmjs.org/emoji-datasource-twitter/-/emoji-datasource-twitter-16.0.0.tgz` | `package\img\twitter\64` |
-| Noto | `curl -LO https://registry.npmjs.org/emoji-datasource-google/-/emoji-datasource-google-16.0.0.tgz` | `package\img\google\64` |
-| OpenMoji | `curl -LO https://github.com/hfg-gmuend/openmoji/releases/download/17.0.0/openmoji-72x72-color.zip` | the unpacked folder |
-
-Unpack with `tar -xzf <file>.tgz` (or `tar -xf openmoji-72x72-color.zip` for OpenMoji).
-
-## 3. Build the font
-
+**EmojiOne (classic Rocket.Chat):**
 ```
+curl -LO https://registry.npmjs.org/emojione-assets/-/emojione-assets-4.5.0.tgz
+tar -xzf emojione-assets-4.5.0.tgz
 python build_font.py package\png\128 EmojiOne.ttf --name EmojiOne
 ```
 
-Use the image folder from the table. This takes about a minute.
+**Apple:**
+```
+curl -LO https://registry.npmjs.org/emoji-datasource-apple/-/emoji-datasource-apple-16.0.0.tgz
+tar -xzf emoji-datasource-apple-16.0.0.tgz
+python build_font.py package\img\apple\64 Apple.ttf --name Apple
+```
 
-## 4. Install the font
+## Install the font
 
 1. If you used the installer before, uninstall it first (Settings › Apps › "Rocket.Chat Emojiset Chooser"). Only one font named "Apple Color Emoji" can be active.
 2. Right-click the `.ttf` file → **Install** (not "Install for all users"). No admin rights needed.

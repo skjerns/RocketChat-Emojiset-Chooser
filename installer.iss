@@ -1,16 +1,18 @@
 ; Inno Setup script: lets the user pick an emoji style for Rocket.Chat and
 ; installs it as a font for the current user.
 ;
-; The installer contains NO emoji artwork. It downloads the chosen style's
-; official image package (pinned version, SHA-256 checked) and the bundled
-; EmojiFontBuilder.exe (source: converter/EmojiFontBuilder.cs) turns it into
-; a font on this PC. No administrator rights needed, no system files touched.
+; Vector styles (Twemoji, Noto, OpenMoji; open licenses) are included as
+; ready fonts. For the image-based styles (Apple, EmojiOne) the installer
+; contains no artwork: it downloads the official image package (pinned
+; version, SHA-256 checked) and the bundled EmojiFontBuilder.exe (source:
+; converter/EmojiFontBuilder.cs) turns it into a font on this PC.
+; No administrator rights needed, no system files touched.
 ;
 ; Silent install, e.g. for IT:  Setup.exe /VERYSILENT /PACK=apple
 ; Uninstall via Settings > Apps ("Rocket.Chat Emojiset Chooser").
 
 #define AppName "Rocket.Chat Emojiset Chooser"
-#define AppVersion "2.0.0"
+#define AppVersion "2.1.0"
 #define FontName "Apple Color Emoji"
 #include "build\packs\packinfo.iss"
 
@@ -146,7 +148,22 @@ begin
   Result := True;
 end;
 
-{ Download the chosen pack and build the font in the temp folder. }
+function IsVectorPack(Key: String): Boolean;
+begin
+  Result := (Key = 'twemoji') or (Key = 'noto') or (Key = 'openmoji');
+end;
+
+{ Noto's vector font uses COLRv1 color glyphs, which Windows 10 cannot draw. }
+function IsWindows11(): Boolean;
+var
+  V: TWindowsVersion;
+begin
+  GetWindowsVersionEx(V);
+  Result := V.Build >= 22000;
+end;
+
+{ Put the font for the chosen pack into the temp folder: vector packs are
+  inside this setup; image-based packs are downloaded and built here. }
 function PrepareFont(): Boolean;
 var
   Key, Archive, Tmp: String;
@@ -154,12 +171,23 @@ var
 begin
   Result := False;
   Key := SelectedPack();
+  Tmp := ExpandConstant('{tmp}\');
+  if IsVectorPack(Key) then
+  begin
+    if (Key = 'noto') and not IsWindows11() then
+    begin
+      SuppressibleMsgBox('The Noto style needs Windows 11.', mbCriticalError, MB_OK, IDOK);
+      exit;
+    end;
+    ExtractTemporaryFile(Key + '_v.ttf');
+    Result := FileCopy(Tmp + Key + '_v.ttf', Tmp + 'RocketChatEmojiset.ttf', False);
+    exit;
+  end;
   if PackUrl(Key) = '' then
   begin
     SuppressibleMsgBox('Unknown emoji style: ' + Key, mbCriticalError, MB_OK, IDOK);
     exit;
   end;
-  Tmp := ExpandConstant('{tmp}\');
   Archive := 'pack-' + Key + PackExt(Key);
 
   DownloadPage.Clear;
@@ -175,7 +203,7 @@ begin
       exit;
     end;
 
-    DownloadPage.SetText('Building the emoji font...', 'This takes up to a minute.');
+    DownloadPage.SetText('Building the emoji font...', 'This takes up to two minutes.');
     DownloadPage.ProgressBar.Style := npbstMarquee;
     ExtractTemporaryFile('EmojiFontBuilder.exe');
     ExtractTemporaryFile(Key + '.ttf');
@@ -205,9 +233,9 @@ var
 begin
   PackKeys[0] := 'emojione'; Captions[0] := 'EmojiOne  -  the classic Rocket.Chat emojis (before 8.7)';
   PackKeys[1] := 'apple';    Captions[1] := 'Apple  -  iPhone / Mac style';
-  PackKeys[2] := 'twemoji';  Captions[2] := 'Twemoji  -  Twitter / Discord style';
-  PackKeys[3] := 'noto';     Captions[3] := 'Noto Color Emoji  -  Google / Android style';
-  PackKeys[4] := 'openmoji'; Captions[4] := 'OpenMoji  -  open-source line-art style';
+  PackKeys[2] := 'twemoji';  Captions[2] := 'Twemoji  -  Twitter / Discord style  (vector)';
+  PackKeys[3] := 'noto';     Captions[3] := 'Noto Color Emoji  -  Google / Android style  (vector)';
+  PackKeys[4] := 'openmoji'; Captions[4] := 'OpenMoji  -  open-source line-art style  (vector)';
   Infos[0] := '{#Info_emojione}';
   Infos[1] := '{#Info_apple}';
   Infos[2] := '{#Info_twemoji}';
@@ -219,7 +247,8 @@ begin
     @OnDownloadProgress);
 
   PackPage := CreateCustomPage(wpInfoBefore, 'Choose an emoji style',
-    'Rocket.Chat will show emojis in this style. Run the setup again any time to switch.');
+    'Vector styles stay sharp at every size and zoom level. Image-based styles can look ' +
+    'slightly blocky at some zoom levels. Run the setup again any time to switch.');
 
   Y := 0;
   for i := 0 to PackCount - 1 do
@@ -253,6 +282,11 @@ begin
   Preview.Height := ScaleY(40);
   Preview.Stretch := True;
   { select the default only now: it fires OnClick, which needs Preview }
+  if not IsWindows11() then
+  begin
+    PackRadio[3].Enabled := False;
+    PackInfo[3].Caption := 'Needs Windows 11';
+  end;
   PackRadio[0].Checked := True;
   ShowPreview(nil);
 end;
