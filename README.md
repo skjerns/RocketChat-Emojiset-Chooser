@@ -2,7 +2,7 @@
 
 Rocket.Chat 8.7 dropped its own emoji images and now uses the Windows emojis. This installer lets you pick a different emoji style for Rocket.Chat: the classic EmojiOne set, Apple, Twemoji, Noto or OpenMoji.
 
-**[⬇ Download RocketChat-Emojiset-Chooser-Setup.exe](https://github.com/skjerns/RocketChat-Emojiset-Chooser/releases/latest/download/RocketChat-Emojiset-Chooser-Setup.exe)** (2 MB)
+**[⬇ Download RocketChat-Emojiset-Chooser-Setup.exe](https://github.com/skjerns/RocketChat-Emojiset-Chooser/releases/latest/download/RocketChat-Emojiset-Chooser-Setup.exe)** (2 MB)  ·  or [install manually without the installer](MANUAL_INSTALL.md)
 
 ![Comparison](docs/comparison.png)
 

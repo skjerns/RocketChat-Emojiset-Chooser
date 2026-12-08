@@ -9,8 +9,8 @@ Rocket.Chat render these images, while every emoji the font does not contain
 (e.g. newer Unicode 13+ emojis) still falls back to Windows' Segoe UI Emoji.
 No system font is touched.
 
-Usage:
-    python build_font.py <png_dir> <out.ttf> [--format sbix|cbdt]
+Usage (see MANUAL_INSTALL.md):
+    python build_font.py <png_dir> <out.ttf> [--name "EmojiOne"]
 """
 
 import argparse
@@ -63,8 +63,15 @@ def official_sequences(emoji_test):
     """Map 'sequence without ZWJ' -> real sequence (both without FE0F), from
     Unicode's emoji-test.txt. EmojiOne file names omit the ZWJ characters."""
     canon = {}
-    if not emoji_test or not os.path.isfile(emoji_test):
+    if not emoji_test:
         return canon
+    if not os.path.isfile(emoji_test):
+        import urllib.request
+        print("downloading Unicode's emoji list ...")
+        os.makedirs(os.path.dirname(emoji_test), exist_ok=True)
+        with open(emoji_test, "wb") as f:
+            f.write(urllib.request.urlopen(
+                "https://unicode.org/Public/emoji/latest/emoji-test.txt").read())
     for line in open(emoji_test, encoding="utf8"):
         if "; fully-qualified" not in line:
             continue
@@ -369,9 +376,9 @@ def add_cbdt(font, images, glyph_order):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("png_dir")
-    ap.add_argument("out")
-    ap.add_argument("--format", choices=["sbix", "cbdt"], default="cbdt")
+    ap = argparse.ArgumentParser(description="Build an emoji font from a folder of emoji PNGs.")
+    ap.add_argument("png_dir", help="folder with the emoji images, e.g. package/png/128")
+    ap.add_argument("out", help="font file to write, e.g. EmojiOne.ttf")
+    ap.add_argument("--name", default="Custom", help="name of the emoji style (only stored in the font's description)")
     a = ap.parse_args()
-    build(a.png_dir, a.out, a.format)
+    build(a.png_dir, a.out, pack=a.name, credit="Emoji images: " + a.name + ".")
