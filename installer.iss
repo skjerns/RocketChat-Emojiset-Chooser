@@ -1,10 +1,10 @@
 ; Inno Setup script: installs an emoji font of your choice for the current user,
 ; so Rocket.Chat (>= 8.7) shows that emoji style instead of Windows' emojis.
 ; No administrator rights needed, no system files are touched.
-; Uninstall via Settings > Apps ("Rocket.Chat Old Emojis").
+; Uninstall via Settings > Apps ("Rocket.Chat Emojiset Chooser").
 
-#define AppName "Rocket.Chat Old Emojis"
-#define AppVersion "1.2.0"
+#define AppName "Rocket.Chat Emojiset Chooser"
+#define AppVersion "1.2.1"
 #define FontName "Apple Color Emoji"
 #include "build\fonts\packinfo.iss"
 
@@ -13,8 +13,8 @@ AppId={{6C1C3E0B-6E43-4E5B-9C0A-0E2B8E5C7A41}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=RocketChatOldEmojis
-AppPublisherURL=https://github.com/
+AppPublisher=RocketChat-Emojiset-Chooser
+AppPublisherURL=https://github.com/skjerns/RocketChat-Emojiset-Chooser
 AppComments=Changes the emoji style in Rocket.Chat by installing an emoji font for the current user.
 VersionInfoVersion={#AppVersion}
 VersionInfoDescription={#AppName} Setup
@@ -28,7 +28,7 @@ DisableProgramGroupPage=yes
 DisableReadyPage=yes
 InfoBeforeFile=README_install.txt
 OutputDir=dist
-OutputBaseFilename=RocketChatOldEmojis-Setup
+OutputBaseFilename=RocketChat-Emojiset-Chooser-Setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

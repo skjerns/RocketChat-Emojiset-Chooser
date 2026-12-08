@@ -1,6 +1,6 @@
 """
 One-step build: download the emoji packs, build one font per pack, compile the
-Inno Setup installer -> dist/RocketChatOldEmojis-Setup.exe
+Inno Setup installer -> dist/RocketChat-Emojiset-Chooser-Setup.exe
 
     python build.py            # all packs
     python build.py emojione   # only some packs (installer still expects all)
@@ -166,7 +166,7 @@ def main():
     if not iscc:
         raise SystemExit("Inno Setup 6 not found (winget install JRSoftware.InnoSetup)")
     subprocess.run([iscc, "/Q", os.path.join(HERE, "installer.iss")], check=True, cwd=HERE)
-    print("done:", os.path.join(HERE, "dist", "RocketChatOldEmojis-Setup.exe"))
+    print("done:", os.path.join(HERE, "dist", "RocketChat-Emojiset-Chooser-Setup.exe"))
 
 
 if __name__ == "__main__":

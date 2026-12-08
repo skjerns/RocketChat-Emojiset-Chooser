@@ -1,5 +1,5 @@
-Rocket.Chat Old Emojis
-======================
+Rocket.Chat Emojiset Chooser
+============================
 
 Since version 8.7, Rocket.Chat no longer ships its own emoji images and uses
 the emoji font of the operating system instead (on Windows: Segoe UI Emoji).
@@ -23,7 +23,7 @@ Technical note: the font is registered under the family name
 "Apple Color Emoji" because that is the first name in Rocket.Chat's emoji font
 list. It does not contain any Apple artwork.
 
-Uninstall: Settings > Apps > Installed apps > "Rocket.Chat Old Emojis".
+Uninstall: Settings > Apps > Installed apps > "Rocket.Chat Emojiset Chooser".
 Then restart Rocket.Chat.
 
 Credits:

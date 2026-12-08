@@ -1,8 +1,8 @@
-# RocketChatOldEmojis
+# RocketChat-Emojiset-Chooser
 
 Rocket.Chat 8.7 dropped its own emoji images and now uses the Windows emojis. This installer brings back the classic EmojiOne emojis, or lets you pick Twemoji, Noto or OpenMoji instead.
 
-**[⬇ Download RocketChatOldEmojis-Setup.exe](https://github.com/skjerns/RocketChatOldEmojis/releases/latest/download/RocketChatOldEmojis-Setup.exe)**
+**[⬇ Download RocketChat-Emojiset-Chooser-Setup.exe](https://github.com/skjerns/RocketChat-Emojiset-Chooser/releases/latest/download/RocketChat-Emojiset-Chooser-Setup.exe)**
 
 ![Comparison](docs/comparison.png)
 
