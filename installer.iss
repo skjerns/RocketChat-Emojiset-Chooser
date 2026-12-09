@@ -12,7 +12,7 @@
 ; Uninstall via Settings > Apps ("Rocket.Chat Emojiset Chooser").
 
 #define AppName "Rocket.Chat Emojiset Chooser"
-#define AppVersion "2.1.0"
+#define AppVersion "2.1.1"
 #define FontName "Apple Color Emoji"
 #include "build\packs\packinfo.iss"
 
@@ -81,7 +81,7 @@ var
 begin
   if (PackPage = nil) or WizardSilent() then
   begin
-    Result := Lowercase(ExpandConstant('{param:PACK|emojione}'));
+    Result := Lowercase(ExpandConstant('{param:PACK|twemoji}'));
     exit;
   end;
   Result := 'emojione';
@@ -138,19 +138,23 @@ begin
   end;
 end;
 
+function IsVectorPack(Key: String): Boolean;
+begin
+  Result := (Key = 'twemoji') or (Key = 'noto') or (Key = 'openmoji');
+end;
+
 procedure ShowPreview(Sender: TObject);
 begin
+  if IsVectorPack(SelectedPack()) then
+    PreviewLabel.Caption := 'Preview (vector based, recommended):'
+  else
+    PreviewLabel.Caption := 'Preview (bitmap):';
   Preview.Bitmap.LoadFromFile(ExpandConstant('{tmp}\') + SelectedPack() + '.bmp');
 end;
 
 function OnDownloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
 begin
   Result := True;
-end;
-
-function IsVectorPack(Key: String): Boolean;
-begin
-  Result := (Key = 'twemoji') or (Key = 'noto') or (Key = 'openmoji');
 end;
 
 { Noto's vector font uses COLRv1 color glyphs, which Windows 10 cannot draw. }
@@ -231,16 +235,17 @@ var
   i, Y: Integer;
   Captions, Infos: array[0..4] of String;
 begin
-  PackKeys[0] := 'emojione'; Captions[0] := 'EmojiOne  -  the classic Rocket.Chat emojis (before 8.7)';
-  PackKeys[1] := 'apple';    Captions[1] := 'Apple  -  iPhone / Mac style';
-  PackKeys[2] := 'twemoji';  Captions[2] := 'Twemoji  -  Twitter / Discord style  (vector)';
-  PackKeys[3] := 'noto';     Captions[3] := 'Noto Color Emoji  -  Google / Android style  (vector)';
-  PackKeys[4] := 'openmoji'; Captions[4] := 'OpenMoji  -  open-source line-art style  (vector)';
-  Infos[0] := '{#Info_emojione}';
-  Infos[1] := '{#Info_apple}';
-  Infos[2] := '{#Info_twemoji}';
-  Infos[3] := '{#Info_noto}';
-  Infos[4] := '{#Info_openmoji}';
+  { vector styles first: they stay sharp at every size }
+  PackKeys[0] := 'twemoji';  Captions[0] := 'Twemoji  -  Twitter / Discord style';
+  PackKeys[1] := 'noto';     Captions[1] := 'Noto Color Emoji  -  Google / Android style';
+  PackKeys[2] := 'openmoji'; Captions[2] := 'OpenMoji  -  open-source line-art style';
+  PackKeys[3] := 'emojione'; Captions[3] := 'EmojiOne  -  the classic Rocket.Chat emojis (before 8.7)';
+  PackKeys[4] := 'apple';    Captions[4] := 'Apple  -  iPhone / Mac style';
+  Infos[0] := 'vector based (recommended)';
+  Infos[1] := 'vector based (recommended)';
+  Infos[2] := 'vector based (recommended)';
+  Infos[3] := 'bitmap  |  {#Missing_emojione} emojis missing';
+  Infos[4] := 'bitmap';
 
   DownloadPage := CreateDownloadPage('Getting the emoji images',
     'The chosen emoji style is downloaded from its official package and turned into a font.',
@@ -284,8 +289,8 @@ begin
   { select the default only now: it fires OnClick, which needs Preview }
   if not IsWindows11() then
   begin
-    PackRadio[3].Enabled := False;
-    PackInfo[3].Caption := 'Needs Windows 11';
+    PackRadio[1].Enabled := False;
+    PackInfo[1].Caption := 'Needs Windows 11';
   end;
   PackRadio[0].Checked := True;
   ShowPreview(nil);

@@ -246,6 +246,7 @@ def main():
             info.append('#define Info_%s "%s / %s emojis  |  complete up to %s  |  image-based, %d MB download"'
                         % (key, format(n, ","), format(total, ","), upto, round(size_mb)))
             ext = os.path.splitext(archive_path(key))[1]
+        info.append('#define Missing_%s "%s"' % (key, format(total - n, ",")))
         info.append('#define Url_%s "%s"' % (key, url))
         info.append('#define Sha_%s "%s"' % (key, sha))
         info.append('#define Ext_%s "%s"' % (key, ext))

@@ -8,11 +8,11 @@ Rocket.Chat 8.7 dropped its own emoji images and now uses the Windows emojis. Th
 
 | Style | Type | Emojis | Complete up to |
 |---|---|---|---|
+| Twemoji | **vector** (recommended) | 3,932 / 3,963 | Emoji 17.0 (2025) |
+| Noto Color Emoji | **vector** (recommended), Windows 11 | 3,951 / 3,963 | Emoji 18.0 (2026) |
+| OpenMoji | **vector** (recommended) | 3,932 / 3,963 | Emoji 17.0 (2025) |
 | EmojiOne (classic Rocket.Chat) | image-based, 88 MB download during setup | 2,768 / 3,963 | Emoji 11.0 (2018) |
 | Apple | image-based, 99 MB download during setup | 3,766 / 3,963 | Emoji 16.0 (2024) |
-| Twemoji | **vector** | 3,932 / 3,963 | Emoji 17.0 (2025) |
-| Noto Color Emoji | **vector**, Windows 11 | 3,951 / 3,963 | Emoji 18.0 (2026) |
-| OpenMoji | **vector** | 3,932 / 3,963 | Emoji 17.0 (2025) |
 
 Vector styles stay sharp at every size and zoom level. EmojiOne and Apple only exist as images; Windows enlarges emoji images in a blocky way, so the fonts contain 23 pre-scaled sizes to keep that barely visible.
 
