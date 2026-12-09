@@ -19,7 +19,7 @@ Vector styles stay sharp at every size and zoom level. EmojiOne and Apple only e
 - Installs a font for your user only: no admin rights needed, no system files changed.
 - Emojis a style doesn't have still show in the Windows style.
 - Run it again to switch style. Uninstall via Settings › Apps.
-- Silent install: `RocketChat-Emojiset-Chooser-Setup.exe /VERYSILENT /PACK=twemoji` (`emojione`, `apple`, `twemoji`, `noto`, `openmoji`).
+- Silent install: `RocketChat-Emojiset-Chooser-Setup.exe /VERYSILENT /PACK=twemoji` (`twemoji` is the default; also `noto`, `openmoji`, `emojione`, `apple`).
 
 **How it works:** Rocket.Chat's CSS asks for `"Apple Color Emoji"` before `"Segoe UI Emoji"`, so a font registered under that name wins. The vector styles are open-licensed fonts, renamed and resized for Rocket.Chat ([`vector_font.py`](vector_font.py)). For EmojiOne and Apple the installer contains no images: it downloads the official package (pinned version, SHA-256 checked) from npm, and [`EmojiFontBuilder`](converter/EmojiFontBuilder.cs) turns it into a font on your PC.
 
